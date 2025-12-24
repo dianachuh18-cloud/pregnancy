@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pregnancy Scanner</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --pink: #ff69b4;
+            --dark-pink: #c71585;
+            --scan-color: #00f2ff;
+            --bg: #020617; 
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: white;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            padding: 20px;
+            z-index: 10;
+        }
+
+        #scanner-view {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .scanner-outer-box {
+            position: relative;
+            width: 280px;
+            height: 280px;
+            border: 4px solid var(--scan-color);
+            border-radius: 40px;
+            background: #000814;
+            padding: 20px;
+            box-shadow: 0 0 30px rgba(0, 242, 255, 0.4), inset 0 0 20px rgba(0, 242, 255, 0.2);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .fingerprint-container {
+            position: relative;
+            width: 200px;
+            height: 240px;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .finger-svg {
+            width: 100%;
+            height: 100%;
+            stroke: #ffffff;
+            stroke-width: 1.2;
+            fill: none;
+            opacity: 0.6;
+            transition: all 0.3s ease;
+        }
+
+        .finger-reflection {
+            position: absolute;
+            top: 105%;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            stroke: #ffffff;
+            stroke-width: 1;
+            fill: none;
+            opacity: 0.1;
+            transform: scaleY(-1);
+            mask-image: linear-gradient(to bottom, rgba(0,0,0,1), rgba(0,0,0,0));
+            -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1), rgba(0,0,0,0));
+        }
+
+        .scanning .finger-svg {
+            opacity: 1;
+            filter: drop-shadow(0 0 12px #fff);
+            stroke-width: 1.5;
+        }
+
+        .scan-line {
+            position: absolute;
+            top: 0;
+            left: -10%;
+            width: 120%;
+            height: 4px;
+            background: var(--scan-color);
+            box-shadow: 0 0 25px 8px var(--scan-color), 0 0 10px 2px #fff;
+            z-index: 10;
+            display: none;
+            pointer-events: none;
+            border-radius: 10px;
+        }
+
+        #loading-view {
+            display: none;
+        }
+
+        .loader-bar-container {
+            width: 250px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            margin: 30px auto;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .loader-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--scan-color);
+            box-shadow: 0 0 20px var(--scan-color);
+        }
+
+        #result-view {
+            display: none;
+            animation: fadeIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .result-card {
+            background: rgba(10, 10, 15, 0.98);
+            backdrop-filter: blur(25px);
+            padding: 35px;
+            border-radius: 35px;
+            border: 1px solid rgba(255, 105, 180, 0.5);
+            box-shadow: 0 25px 60px rgba(0,0,0,1);
+        }
+
+        .positive-text {
+            color: var(--pink);
+            font-size: 36px;
+            font-weight: 900;
+            margin-bottom: 10px;
+            letter-spacing: 3px;
+            text-shadow: 0 0 15px rgba(255, 105, 180, 0.4);
+        }
+
+        .test-strip {
+            background: #ffffff;
+            width: 190px;
+            height: 45px;
+            margin: 25px auto;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 22px;
+            box-shadow: inset 0 3px 6px rgba(0,0,0,0.3);
+        }
+
+        .line {
+            width: 5px;
+            height: 30px;
+            background-color: #ff3385;
+            border-radius: 2px;
+            box-shadow: 0 0 5px rgba(255, 51, 133, 0.5);
+        }
+
+        .baby-image {
+            width: 100%;
+            max-width: 300px;
+            border-radius: 20px;
+            margin: 20px 0;
+            border: 3px solid var(--pink);
+            box-shadow: 0 10px 30px rgba(255, 105, 180, 0.3);
+        }
+
+        .btn-learn-more {
+            background: var(--pink);
+            border: none;
+            padding: 16px 50px;
+            color: white;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            transition: 0.3s;
+            box-shadow: 0 5px 15px rgba(255, 105, 180, 0.4);
+        }
+
+        .btn-learn-more:active {
+            transform: scale(0.95);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(30px) scale(0.9); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Scanner -->
+        <div id="scanner-view">
+            <div class="scanner-outer-box">
+                <div class="fingerprint-container" id="scan-target">
+                    <div class="scan-line" id="line"></div>
+                    <svg class="finger-svg" viewBox="0 0 100 125" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M50,15 c-25,0 -40,20 -40,45 c0,5 1,12 4,18" />
+                        <path d="M30,115 c-8,-20 -15,-45 -15,-70 c0,-20 15,-35 35,-35 s35,15 35,35 c0,25 -7,50 -15,70" />
+                        <path d="M40,115 c-5,-15 -8,-35 -8,-50 c0,-12 8,-25 18,-25 s18,13 18,25 c0,15 -3,35 -8,50" />
+                        <path d="M50,115 c0,-8 0,-15 0,-20 c0,-8 6,-15 12,-15 s12,7 12,15 c0,15 -3,30 -6,45" />
+                        <path d="M22,95 c3,-15 8,-30 15,-45 c7,-15 18,-22 30,-22 s23,7 30,22 c7,15 12,30 15,45" />
+                        <path d="M12,75 c6,-30 20,-45 45,-45 s39,15 45,45" />
+                        <path d="M50,115 v-15" />
+                        <path d="M42,105 q-5,-10 -5,-20" />
+                        <path d="M58,105 q 5,-10 5,-20" />
+                    </svg>
+                    <svg class="finger-reflection" viewBox="0 0 100 125">
+                        <path d="M50,15 c-25,0 -40,20 -40,45 c0,5 1,12 4,18" />
+                        <path d="M30,115 c-8,-20 -15,-45 -15,-70 c0,-20 15,-35 35,-35 s35,15 35,35 c0,25 -7,50 -15,70" />
+                        <path d="M40,115 c-5,-15 -8,-35 -8,-50 c0,-12 8,-25 18,-25 s18,13 18,25 c0,15 -3,35 -8,50" />
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading -->
+        <div id="loading-view">
+            <div class="loader-bar-container">
+                <div class="loader-fill" id="loader-fill"></div>
+            </div>
+        </div>
+
+        <!-- Result -->
+        <div id="result-view">
+            <div class="result-card">
+                <div class="positive-text">POSITIVE</div>
+                <div class="test-strip">
+                    <div class="line"></div>
+                    <div class="line"></div>
+                </div>
+                <h3 style="color: var(--pink); font-size: 26px; margin-top: 10px;">RESULT: PREGNANT</h3>
+                <img src="https://i.ibb.co/fzwVF4ss/article-10.jpg" alt="Baby" class="baby-image">
+                <br>
+                <button class="btn-learn-more" onclick="location.reload()">Learn more</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const scanTarget = document.getElementById('scan-target');
+        const scanLine = document.getElementById('line');
+        const loaderFill = document.getElementById('loader-fill');
+        
+        const scannerView = document.getElementById('scanner-view');
+        const loadingView = document.getElementById('loading-view');
+        const resultView = document.getElementById('result-view');
+
+        let scanTimer;
+        let lineInterval;
+        let isScanning = false;
+        
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type, duration, vol) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function startScanning(e) {
+            if (isScanning) return;
+            if (e.cancelable) e.preventDefault();
+            
+            isScanning = true;
+            scanTarget.parentElement.parentElement.classList.add('scanning');
+            scanLine.style.display = 'block';
+            
+            let pos = 0;
+            lineInterval = setInterval(() => {
+                pos = (pos + 4) % 100;
+                scanLine.style.top = pos + '%';
+                if (Math.random() > 0.8) playTone(140, 'sine', 0.1, 0.04);
+            }, 20);
+
+            if (navigator.vibrate) navigator.vibrate([50, 20, 50]);
+
+            scanTimer = setTimeout(() => {
+                proceedToLoading();
+            }, 1000); 
+        }
+
+        function stopScanning() {
+            if (!isScanning) return;
+            clearTimeout(scanTimer);
+            clearInterval(lineInterval);
+            isScanning = false;
+            scanTarget.parentElement.parentElement.classList.remove('scanning');
+            scanLine.style.display = 'none';
+            playTone(90, 'square', 0.2, 0.05);
+        }
+
+        function proceedToLoading() {
+            clearInterval(lineInterval);
+            scannerView.style.display = 'none';
+            loadingView.style.display = 'block';
+            playTone(550, 'sine', 0.4, 0.08);
+
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += 4;
+                loaderFill.style.width = progress + '%';
+
+                if (progress >= 100) {
+                    clearInterval(progressInterval);
+                    showResult();
+                }
+            }, 20); 
+        }
+
+        function showResult() {
+            loadingView.style.display = 'none';
+            resultView.style.display = 'block';
+            playTone(950, 'sine', 0.3, 0.1);
+
+            confetti({
+                particleCount: 120,
+                spread: 70,
+                origin: { y: 0.7 },
+                colors: ['#ff69b4', '#ffffff', '#00f2ff']
+            });
+        }
+
+        scanTarget.addEventListener('mousedown', startScanning);
+        window.addEventListener('mouseup', stopScanning);
+        scanTarget.addEventListener('touchstart', startScanning);
+        window.addEventListener('touchend', stopScanning);
+    </script>
+</body>
+</html>
